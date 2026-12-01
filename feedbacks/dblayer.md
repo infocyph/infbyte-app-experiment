@@ -1,6 +1,8 @@
 # DBLayer — production feedback and upstream action plan
 
-Status: **open — initial investigation and release planning** · 2026-11-26
+Status: **open — DBLayer remediation and native qualification** · 2026-12-01
+
+Scope clarification: DBLayer-owned work only. Foundation-owned failures are handed off to Foundation; they are not DBLayer release blockers. [DBLayer PR #40](https://github.com/infocyph/DBLayer/pull/40).
 
 Baseline: Exact installed specialist version pending package inventory. Release target to be selected after root-cause isolation; no version bump authorized by this file.
 
@@ -10,7 +12,7 @@ Baseline: Exact installed specialist version pending package inventory. Release 
 - [ ] **DBL-002 (P1 potential scope/integrity issue, not confirmed leak):** [derived query](https://github.com/infocyph/infbyte-app-experiment/actions/runs/45661843498/job/139376800229) Derived filter escaped scope, expected [6,8,16,18]. Capture SQL, bind values/types and qualified pluck output; compare native query and exact rows across five drivers. Fix compiler or projection only after isolation; no tenant data leakage or duplicate rows.
 - [ ] **DBL-003 (P1 candidates):** [uncertain COMMIT](https://github.com/infocyph/infbyte-app-experiment/actions/runs/45661843498/job/139376801297), [MySQL TLS](https://github.com/infocyph/infbyte-app-experiment/actions/runs/45661843498/job/139376799754), [proxy session](https://github.com/infocyph/infbyte-app-experiment/actions/runs/45661843498/job/139376902805), [proxy transaction](https://github.com/infocyph/infbyte-app-experiment/actions/runs/45661843498/job/139376908255); distinguish driver errors, native peer trust, transaction ambiguity/lease state and fixture. Ensure no blind commit replay, exact durable effects and connection cleanup. Investigate group election/quorum, MaxScale/Galera/SQL Server AG individually against genuine topology.
 - [ ] **DBL-004 (P2):** historical right outer join inline alias misuse corrected with addSelectAs; all five composite FK controls now pass after exact exception correction. Retest joins, constraints, migrations, native prepared statements, rollback, deadlocks, replica weights/lag, pooling and query cache. Pgpool ordinary/failover and primary promotion qualified (latest run); do not file those as DBLayer bugs.
-- [ ] **DBL-005 (cross-owner):** Foundation DISTINCT JSON and PAT poisoned transaction are Foundation-owned queries, MFA schema width Foundation-owned. See [Foundation](foundation.md); regression interoperability only. External SQL Server HA remains infrastructure blocked.
+- [ ] **DBL-005 (Foundation-owned; excluded from DBLayer release scope):** Foundation DISTINCT JSON, PAT poisoned transaction recovery and MFA schema width must be resolved by Foundation. See [Foundation](foundation.md). No Foundation implementation or interoperability gate is required for DBLayer PR #40. External SQL Server HA remains a separate infrastructure blocker.
 
 ## Batches
 A: CTE + derived query root cause; B: transaction/lease/replication/native trust; C: five-driver schema/query/cache regression and separate HA evidence. All 334 database tuples plus integrated consumers; native reference queries and topology evidence required.
