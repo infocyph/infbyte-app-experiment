@@ -1,10 +1,10 @@
 # DBLayer — production feedback and upstream action plan
 
-Status: **open — upstream candidate implemented; final qualification and published consumer rerun pending** · 2026-12-01
+Status: **open — DBLayer 6.2.0 implementation qualified; release metadata CI, publication and consumer rerun pending** · 2026-12-01
 
 Scope clarification: DBLayer-owned work only. Foundation-owned failures are handed off to Foundation; they are not DBLayer release blockers. [DBLayer PR #40](https://github.com/infocyph/DBLayer/pull/40).
 
-Baseline: Exact installed specialist version pending package inventory. Release target to be selected after root-cause isolation; no version bump authorized by this file.
+Baseline: Exact installed specialist version pending package inventory. Approved upstream release target: DBLayer 6.2.0; publication remains separately authorized.
 
 ## Findings
 
@@ -16,7 +16,7 @@ Baseline: Exact installed specialist version pending package inventory. Release 
 
 ## DBLayer candidate handoff (2026-12-01)
 
-Upstream [PR #40](https://github.com/infocyph/DBLayer/pull/40), candidate [b822c08](https://github.com/infocyph/DBLayer/commit/b822c08f37e074054cb06170b5ed22a7c5da5633). Last verified analysis/QA/native checkpoint [f1b5b0e](https://github.com/infocyph/DBLayer/commit/f1b5b0e06abf067f7a6331c3540ba706dbb41a63): [Security & Standards](https://github.com/infocyph/DBLayer/actions/runs/46651604473) passed PHP 8.4/8.5/8.6 stable/lowest QA, PHPStan, Psalm and Composer audit; [native transport](https://github.com/infocyph/DBLayer/actions/runs/46651604016) passed 6/6. B10/B11 candidate optimizations and documentation require fresh cumulative CI and matched workload/soak. This is implementation and library evidence, not a released-package consumer certification.
+Upstream [PR #40](https://github.com/infocyph/DBLayer/pull/40), approved release target 6.2.0. Runtime candidate [8ce41a5](https://github.com/infocyph/DBLayer/commit/8ce41a5a7d2b0175c5a677abcec94423a6f11d78) passed all five workflows: [Security & Standards](https://github.com/infocyph/DBLayer/actions/runs/46668215343) (six QA and three analysis/audit), [native transport](https://github.com/infocyph/DBLayer/actions/runs/46668214288) (6/6), documentation, downstream smoke, [matched production workload and sustained Runwire soak](https://github.com/infocyph/DBLayer/actions/runs/46668214349). P1/P2 regressions passed; corrected P3 production-only RSS overhead below 0.5% at all measured concurrency levels. B15 [e251b54](https://github.com/infocyph/DBLayer/commit/e251b549c728786d70403a2a0166272b2057212b) records 6.2.0 metadata and updates the downstream smoke version without changing runtime source or dependencies; fresh CI required. This is library qualification evidence, not published-package consumer certification.
 
 - DBL-001: use the structured withRecursive/unionAll/joinComplexAs path, keeping tenant and depth inputs bound. Virtual CTE names are excluded from physical table prefixes. Replace the rejected raw recursive UNION fixture with the documented structured representation; do not weaken raw SQL policy.
 - DBL-002: qualified single-source pluck labels resolve to actual PDO output names. Use explicit result aliases for computed/ambiguous joins and unions. The five-driver native reference regressions passed at [B07dl](https://github.com/infocyph/DBLayer/actions/runs/46634506402); rerun the original consumer scenario against the published candidate version.
@@ -25,7 +25,7 @@ Upstream [PR #40](https://github.com/infocyph/DBLayer/pull/40), candidate [b822c
 - DBL-004: keep the 334 DB-owned tuples and separate topology evidence in the consumer certification queue. The upstream workflow exercises real primary/replica endpoints for all four network drivers; it does not substitute for every external HA topology.
 - DBL-005: Foundation owns all listed application/interop corrections; no DBLayer change or Foundation qualification gate is requested.
 
-Release compatibility assessment recommends a new major version (7.0 if following SemVer), because formerly accepted structured SQL/callback inputs and commit retry behavior change and the optional Runwire integration has a new major floor. No version assignment or publication has been authorized. Re-run only DBLayer-owned consumers after publication; classify remaining fixture, external infrastructure, and other-library failures under their respective owners. No Foundation code or application workload has been changed by this handoff.
+The release owner approved 6.2.0 as the production-hardening, security and performance release, superseding the earlier major-version recommendation. Compatibility-sensitive changes to structured SQL, callbacks, commit recovery, pool ownership and optional Runwire 4.0.1 integration remain documented in the 6.2 upgrade guide. Publication has not been authorized. Re-run only DBLayer-owned consumers after publication; classify remaining fixture, external infrastructure, and other-library failures under their respective owners. No Foundation code or application workload has been changed by this handoff.
 
 ## Batches
 A: CTE + derived query root cause; B: transaction/lease/replication/native trust; C: five-driver schema/query/cache regression and separate HA evidence. All 334 database tuples plus integrated consumers; native reference queries and topology evidence required.
