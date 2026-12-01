@@ -1,6 +1,6 @@
 # DBLayer — production feedback and upstream action plan
 
-Status: **open — DBLayer remediation and native qualification** · 2026-12-01
+Status: **open — upstream candidate implemented; final qualification and published consumer rerun pending** · 2026-12-01
 
 Scope clarification: DBLayer-owned work only. Foundation-owned failures are handed off to Foundation; they are not DBLayer release blockers. [DBLayer PR #40](https://github.com/infocyph/DBLayer/pull/40).
 
@@ -16,15 +16,16 @@ Baseline: Exact installed specialist version pending package inventory. Release 
 
 ## DBLayer candidate handoff (2026-12-01)
 
-Upstream [PR #40](https://github.com/infocyph/DBLayer/pull/40), candidate [78277c9](https://github.com/infocyph/DBLayer/commit/78277c9d90a4b42a538f0f435132a8cc5370fd37). This is implementation evidence, not a released-package consumer certification.
+Upstream [PR #40](https://github.com/infocyph/DBLayer/pull/40), candidate [b822c08](https://github.com/infocyph/DBLayer/commit/b822c08f37e074054cb06170b5ed22a7c5da5633). Last verified analysis/QA/native checkpoint [f1b5b0e](https://github.com/infocyph/DBLayer/commit/f1b5b0e06abf067f7a6331c3540ba706dbb41a63): [Security & Standards](https://github.com/infocyph/DBLayer/actions/runs/46651604473) passed PHP 8.4/8.5/8.6 stable/lowest QA, PHPStan, Psalm and Composer audit; [native transport](https://github.com/infocyph/DBLayer/actions/runs/46651604016) passed 6/6. B10/B11 candidate optimizations and documentation require fresh cumulative CI and matched workload/soak. This is implementation and library evidence, not a released-package consumer certification.
 
 - DBL-001: use the structured withRecursive/unionAll/joinComplexAs path, keeping tenant and depth inputs bound. Virtual CTE names are excluded from physical table prefixes. Replace the rejected raw recursive UNION fixture with the documented structured representation; do not weaken raw SQL policy.
 - DBL-002: qualified single-source pluck labels resolve to actual PDO output names. Use explicit result aliases for computed/ambiguous joins and unions. The five-driver native reference regressions passed at [B07dl](https://github.com/infocyph/DBLayer/actions/runs/46634506402); rerun the original consumer scenario against the published candidate version.
 - DBL-003: the original SQL Server 08S01 failure was reproduced at native handle destruction after independent durable COMMIT observation. B08g detaches both native handles and guards destruction, with no callback replay. PostgreSQL and encrypted SQL Server acknowledgement-loss tests, both PgBouncer modes and both MySQL-family TLS peer-identity controls passed [6/6](https://github.com/infocyph/DBLayer/actions/runs/46640995496). Use native PDO status inspection for SHOW; configure PostgreSQL proxy clients with schema_startup=false and trusted server-managed search path, qualifying tenant tables. See [migration guide](https://github.com/infocyph/DBLayer/blob/feature/dblayer-production-remediation/docs/upgrade-production-remediation.rst).
+- B09/B10: release a PoolManager-owned handle through its corresponding lease/manager; direct pool release and duplicate idle return are rejected. A failed release consumes the lease. Recognized explicit COMMIT ambiguity also discards the handle and unconfirmed callbacks; reconcile durable writes using an idempotency key. Deterministic failures retain their recovery contract. Nontransactional reads avoid allocating managed transaction state. No changes are required to Foundation for these library-local improvements.
 - DBL-004: keep the 334 DB-owned tuples and separate topology evidence in the consumer certification queue. The upstream workflow exercises real primary/replica endpoints for all four network drivers; it does not substitute for every external HA topology.
 - DBL-005: Foundation owns all listed application/interop corrections; no DBLayer change or Foundation qualification gate is requested.
 
-Release compatibility is pending the release owner’s version decision. Re-run only DBLayer-owned consumers after publication; classify remaining fixture, external infrastructure, and other-library failures under their respective owners. No Foundation code or application workload has been changed by this handoff.
+Release compatibility assessment recommends a new major version (7.0 if following SemVer), because formerly accepted structured SQL/callback inputs and commit retry behavior change and the optional Runwire integration has a new major floor. No version assignment or publication has been authorized. Re-run only DBLayer-owned consumers after publication; classify remaining fixture, external infrastructure, and other-library failures under their respective owners. No Foundation code or application workload has been changed by this handoff.
 
 ## Batches
 A: CTE + derived query root cause; B: transaction/lease/replication/native trust; C: five-driver schema/query/cache regression and separate HA evidence. All 334 database tuples plus integrated consumers; native reference queries and topology evidence required.
