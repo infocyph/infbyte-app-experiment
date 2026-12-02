@@ -11,6 +11,7 @@ use Infocyph\Foundation\Auth\Adapter\Epicrypt\EpicryptClockAdapter;
 use Infocyph\Foundation\Auth\AuthServices;
 use Infocyph\Foundation\Auth\Contract\Clock\ClockInterface;
 use Infocyph\Foundation\Auth\OAuth\Authorization\AuthorizationRequest;
+use Infocyph\Foundation\Auth\OAuth\Exception\OAuthProtocolException;
 use Infocyph\Foundation\Auth\OAuth\OAuthManager;
 use Infocyph\Foundation\Auth\OAuth\Token\OAuthClientAuthentication;
 use Infocyph\Foundation\Auth\OAuth\Value\OAuthClientAuthenticationMethod;
@@ -107,8 +108,8 @@ $app->execution()->run(static function () use ($app, $phase): void {
                 try {
                     consentRequest($oauth, $state['client'], $invalid, $api, bin2hex(random_bytes(32)));
                     throw new \RuntimeException('Invalid scope request accepted.');
-                } catch (\InvalidArgumentException|\Infocyph\Foundation\Auth\Exception\OAuthException) {
-                    // Scope validation must fail before a consent row can be created.
+                } catch (OAuthProtocolException $exception) {
+                    ensure($exception->error === 'invalid_scope' && $exception->status === 400, 'Invalid scope returned the wrong OAuth error.');
                 }
             }
         } else {
