@@ -64,6 +64,8 @@ class Issuer(http.server.BaseHTTPRequestHandler):
         name = "public" if self.server.server_address[0] == public_ip else "private"
         with (root / f"{name}.requests").open("a") as evidence:
             evidence.write("GET\n")
+        with (root / "http-peers").open("a") as evidence:
+            evidence.write(self.server.server_address[0] + "\n")
         body = json.dumps({"keys": []}).encode("ascii")
         self.send_response(200 if self.path == "/jwks" else 404)
         self.send_header("Content-Type", "application/jwk-set+json")

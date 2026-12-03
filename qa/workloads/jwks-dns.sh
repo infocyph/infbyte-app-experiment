@@ -31,5 +31,5 @@ for attempt in {1..100}; do
   sleep 0.1
 done
 test -f "$root/ready"
-timeout 30s "$php" "$work/qa/workloads/jwks-dns-probe.php" "$mode"
+timeout 30s "$php" -d "curl.cainfo=$root/cert.pem" "$work/qa/workloads/jwks-dns-probe.php" "$mode"
 NAMESPACE
