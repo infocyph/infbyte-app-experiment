@@ -1,0 +1,45 @@
+name: Epicrypt feedback acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/epicrypt-feedback-acceptance.yml'
+      - 'qa/workloads/jwks-dns-probe.php'
+      - 'qa/workloads/jwks-dns-peer.py'
+      - 'qa/workloads/jwks-dns.sh'
+permissions:
+  contents: read
+concurrency:
+  group: epicrypt-feedback-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  authentication:
+    name: "${{ matrix.scenario }} / pgsql / worker / fused / PHP 8.5"
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario:
+          - ecosystem-jwks-dns-public
+          - ecosystem-jwks-dns-rebind
+          - ecosystem-consent-scope-policy
+    uses: ./.github/workflows/production-worker-authentication.yml
+    with:
+      scenario: ${{ matrix.scenario }}
+      backend: pgsql
+      host: worker
+      matcher: fused
+  cryptography:
+    name: "${{ matrix.scenario }} / pgsql / worker / fused / PHP 8.5"
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario:
+          - ecosystem-pki
+          - ecosystem-detached-crypto
+    uses: ./.github/workflows/production-worker-cryptography.yml
+    with:
+      scenario: ${{ matrix.scenario }}
+      backend: pgsql
+      host: worker
+      matcher: fused
