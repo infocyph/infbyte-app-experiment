@@ -1,5 +1,6 @@
 """Local TLS issuer: only synthetic public keys and test metadata."""
 import json
+import os
 import ssl
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,6 +10,8 @@ root = Path(sys.argv[1])
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        with (root / "http-peers").open("a") as evidence:
+            evidence.write(self.connection.getsockname()[0] + "\n")
         if self.path == "/.well-known/openid-configuration":
             issuer = f"https://issuer.example.test:{self.server.server_port}"
             body = {"issuer": issuer, "jwks_uri": issuer + "/jwks"}
@@ -26,7 +29,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+server = ThreadingHTTPServer((os.environ["LAB_JWKS_PEER"], 0), Handler)
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(root / "cert.pem", root / "key.pem")
 server.socket = context.wrap_socket(server.socket, server_side=True)

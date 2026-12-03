@@ -8,6 +8,9 @@ on:
       - 'qa/workloads/jwks-dns-probe.php'
       - 'qa/workloads/jwks-dns-peer.py'
       - 'qa/workloads/jwks-dns.sh'
+      - 'qa/workloads/jwks.sh'
+      - 'qa/workloads/jwks-peer.py'
+      - 'qa/workloads/ecosystem-remote-jwks.php'
 permissions:
   contents: read
 concurrency:
@@ -20,6 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         scenario:
+          - ecosystem-remote-jwks
           - ecosystem-jwks-dns-public
           - ecosystem-jwks-dns-rebind
           - ecosystem-consent-scope-policy

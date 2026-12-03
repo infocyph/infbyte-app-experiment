@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 use Infocyph\CacheLayer\Cache\Cache;
 use Infocyph\CacheLayer\Cache\CacheOptions;
+use Composer\InstalledVersions;
 use Infocyph\Epicrypt\Exception\ConfigurationException;
 use Infocyph\Epicrypt\Exception\Token\KeyResolutionException;
 use Infocyph\Epicrypt\Token\Jwt\Enum\AsymmetricJwtAlgorithm;
+use Infocyph\Epicrypt\Integration\Runwire\RunwireExecutionContext;
+use Infocyph\Epicrypt\Token\Jwt\CurlRemoteJoseTransport;
 use Infocyph\Epicrypt\Token\Jwt\Jwks;
 use Infocyph\Epicrypt\Token\Jwt\RemoteJoseHostResolverInterface;
+use Infocyph\Epicrypt\Token\Jwt\RemoteJoseTransportInterface;
 use Infocyph\Epicrypt\Token\Jwt\RemoteJwks;
 use Infocyph\Epicrypt\Token\Jwt\RemoteJwksConfiguration;
 use Nyholm\Psr7\Factory\Psr17Factory;
@@ -23,7 +27,7 @@ final class LabJwksTransport implements ClientInterface
 {
     public int $requests = 0;
 
-    public function __construct(private readonly string $certificate, private readonly int $port) {}
+    public function __construct(private readonly string $certificate, private readonly int $port, private readonly string $peer) {}
 
     public function sendRequest(RequestInterface $request): ResponseInterface
     {
@@ -38,7 +42,7 @@ final class LabJwksTransport implements ClientInterface
             CURLOPT_CONNECTTIMEOUT => 2,
             CURLOPT_TIMEOUT => 4,
             CURLOPT_PROXY => '',
-            CURLOPT_RESOLVE => ['issuer.example.test:' . $this->port . ':127.0.0.1'],
+            CURLOPT_RESOLVE => ['issuer.example.test:' . $this->port . ':' . $this->peer],
             CURLOPT_CAINFO => $this->certificate,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
@@ -85,6 +89,8 @@ function remoteJwksWorkload(): void
 {
     $root = (string) getenv('LAB_JWKS_ROOT');
     $port = (int) getenv('LAB_JWKS_PORT');
+    $peer = (string) getenv('LAB_JWKS_PEER');
+    verify($peer === '93.184.216.34', 'Unexpected isolated fixture peer.');
     $issuer = 'https://issuer.example.test:' . $port;
     $algorithm = AsymmetricJwtAlgorithm::RS256;
     $jwk = new Jwks();
@@ -96,11 +102,34 @@ function remoteJwksWorkload(): void
         $data = json_encode(['document' => $document, 'status' => $status, 'cache' => $cache], JSON_THROW_ON_ERROR);
         verify(file_put_contents($root . '/response.tmp', $data, LOCK_EX) === strlen($data) && rename($root . '/response.tmp', $root . '/response.json'), 'Peer response publication failed.');
     };
-    $transport = new LabJwksTransport($root . '/cert.pem', $port);
     $factory = new Psr17Factory();
+    $approvedPeerContract = interface_exists(RemoteJoseTransportInterface::class);
+    if ($approvedPeerContract) {
+        $transport = new class (new CurlRemoteJoseTransport($factory, $factory), $peer) implements RemoteJoseTransportInterface {
+            public int $requests = 0;
+
+            public function __construct(private readonly RemoteJoseTransportInterface $transport, private readonly string $peer) {}
+
+            public function sendRequestToApprovedPeers(RequestInterface $request, string $approvedUri, array $approvedPeers, ?RunwireExecutionContext $context = null): ResponseInterface
+            {
+                verify($approvedPeers === [$this->peer], 'Unexpected approved peer set.');
+                ++$this->requests;
+
+                return $this->transport->sendRequestToApprovedPeers($request, $approvedUri, $approvedPeers, $context);
+            }
+        };
+    } else {
+        $transport = new LabJwksTransport($root . '/cert.pem', $port, $peer);
+    }
+    echo json_encode([
+        'epicrypt_version' => InstalledVersions::getPrettyVersion('infocyph/epicrypt'),
+        'epicrypt_reference' => InstalledVersions::getReference('infocyph/epicrypt'),
+        'transport' => $approvedPeerContract ? 'approved-peer' : 'legacy-psr18',
+        'fixture_peer' => $peer,
+    ], JSON_THROW_ON_ERROR), PHP_EOL;
     $cache = Cache::redis('remote-jwks', options: new CacheOptions(failOpen: false));
     $clock = new LabJwksClock(time());
-    $publicResolver = new LabJwksResolver(['1.1.1.1']);
+    $publicResolver = new LabJwksResolver([$peer]);
     $config = new RemoteJwksConfiguration($issuer, $issuer . '/jwks', minimumTtl: 2, maximumTtl: 2, staleTtl: 60, maximumResponseBytes: 4096, maximumKeys: 2);
     $remote = new RemoteJwks($transport, $factory, $config, $cache, $clock, $publicResolver);
     $publish($old);
@@ -123,7 +152,7 @@ function remoteJwksWorkload(): void
     expectFailure(static fn() => $replacement->load(true), KeyResolutionException::class, 'Response size limit bypassed.');
     $publish($new);
     $before = $transport->requests;
-    foreach ([[], ['127.0.0.1'], ['1.1.1.1', '10.0.0.1'], ['::1']] as $addresses) {
+    foreach ([[], ['127.0.0.1'], [$peer, '10.0.0.1'], ['::1']] as $addresses) {
         $blocked = new RemoteJwks($transport, $factory, $config, hostResolver: new LabJwksResolver($addresses));
         expectFailure($blocked->load(...), KeyResolutionException::class, 'Unsafe DNS answer accepted.');
     }
@@ -131,5 +160,7 @@ function remoteJwksWorkload(): void
     expectFailure(static fn() => new RemoteJwksConfiguration($issuer, 'https://foreign.example.test/jwks'), ConfigurationException::class, 'Foreign JWKS host accepted.');
     $discovery = new RemoteJwks($transport, $factory, new RemoteJwksConfiguration($issuer), hostResolver: $publicResolver);
     verify($discovery->load() === $new, 'OIDC discovery did not resolve bound issuer.');
+    $observed = file($root . '/http-peers', FILE_IGNORE_NEW_LINES);
+    verify(is_array($observed) && $transport->requests === 10 && $observed === array_fill(0, 10, $peer), 'Independent TLS listener did not observe exactly the approved peer requests.');
     echo "Real fixture TLS, Redis cache, key rollover, stale/no-store, bounds, discovery and blocked DNS policy passed\n";
 }
