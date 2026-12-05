@@ -36,7 +36,9 @@ match ($argv[1] ?? '') {
             $orders->relay(true);
             throw new \LogicException('Expected relay rollback.');
         } catch (TransactionException $failure) {
-            ensure($failure->getPrevious() instanceof \DomainException, 'Unexpected rollback reason.');
+            if (!$failure->getPrevious() instanceof \DomainException || $failure->getPrevious()->getMessage() !== 'intentional relay rollback') {
+                throw new \RuntimeException('Unexpected rollback reason.', previous: $failure);
+            }
         }
         $orders->verifyRelayRollback();
     }),

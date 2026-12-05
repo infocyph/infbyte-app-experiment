@@ -9,6 +9,7 @@ use Infocyph\Foundation\Application\Application;
 use Infocyph\Foundation\Database\DBLayerFactory;
 use Infocyph\Foundation\Cache\CacheManager;
 use Infocyph\Foundation\Messaging\MessagingDatabaseSchema;
+use Infocyph\Omnibus\Clock\SystemClock;
 use Infocyph\Omnibus\Envelope\Envelope;
 use Infocyph\Omnibus\Integration\DBLayer\DBLayerTransport;
 use Infocyph\Omnibus\Serialization\EnvelopeSerializer;
@@ -66,7 +67,7 @@ final readonly class ConnectedOrders
         return $db->transaction(static function (Connection $active) use ($serializer, $abort): int {
             // The Foundation provider owns a separate infrastructure connection.
             // Atomic SQL outbox settlement requires the actual transaction owner.
-            $queue = new DBLayerTransport($active, $serializer);
+            $queue = new DBLayerTransport($active, $serializer, new SystemClock());
             $rows = $active->select('SELECT id FROM lab_connected_outbox WHERE sent = 0 ORDER BY id LIMIT 16 FOR UPDATE');
             foreach ($rows as $row) {
                 $queue->send(new Envelope(new Receipt($row['id'], 'normal')), 'receipts');
