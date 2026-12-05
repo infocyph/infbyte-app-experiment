@@ -27,7 +27,7 @@ final readonly class ConnectedReceipt
         $key = hex2bin((string) getenv('LAB_CONNECTED_KEY'));
         ensure(is_string($key) && strlen($key) === 32, 'Missing disposable receipt key.');
         $this->protector = StringProtector::create($algorithm);
-        $this->keys = new KeyRing([new KeyRingEntry('receipt', $key, KeyStatus::ACTIVE, KeyPurpose::DATA_PROTECTION, $algorithm->value)]);
+        $this->keys = new KeyRing([new KeyRingEntry('receipt', rtrim(strtr(base64_encode($key), '+/', '-_'), '='), KeyStatus::ACTIVE, KeyPurpose::DATA_PROTECTION, $algorithm->value)]);
     }
 
     public function __invoke(Receipt $message): void

@@ -72,8 +72,10 @@ match ($argv[1] ?? '') {
         $app->make(MessageBus::class)->dispatch(new Receipt($argv[2], 'normal'));
     }),
     'verify' => $app->execution()->run(static function () use ($app, $orders, $argv): void {
+        $failures = $app->make(DBLayerFailureStore::class)->all(1000);
+        $classes = array_count_values(array_map(static fn($failure): string => $failure->failureClass, $failures));
+        ensure($failures === [], 'Unexpected dead letters: ' . json_encode($classes, JSON_THROW_ON_ERROR));
         $orders->verify((int) $argv[2]);
-        ensure(count($app->make(DBLayerFailureStore::class)->all(1000)) === 0, 'Unexpected dead letters.');
     }),
     default => throw new \InvalidArgumentException('Unknown connected worker mode.'),
 };
