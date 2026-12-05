@@ -594,7 +594,16 @@ function amqpTlsSettlementContracts(string $phase, string $contract): void
         $channel->queue_declare($queue, true);
         $actualIds = array_keys($seen);
         sort($actualIds);
-        verify($actualIds === $expectedIds && $transport->size($queue) === 0 && $db->table('lab_job_effects')->count() === 6, 'TLS broker recovery lost or duplicated durable effects.');
+        $ready = $transport->size($queue);
+        $effects = $db->table('lab_job_effects')->count();
+        echo json_encode([
+            'contract' => $contract,
+            'expected_steps' => $expectedIds,
+            'recovered_steps' => $actualIds,
+            'ready' => $ready,
+            'durable_effects' => $effects,
+        ], JSON_THROW_ON_ERROR), PHP_EOL;
+        verify($actualIds === $expectedIds && $ready === 0 && $effects === 6, 'TLS broker recovery lost or duplicated durable effects.');
         foreach (range(1, 6) as $id) {
             verify((int) $db->table('lab_job_effects')->find('tls-settle-' . $id)['step'] === $id, 'Durable effect reconciliation failed.');
         }

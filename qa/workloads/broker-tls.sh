@@ -58,6 +58,8 @@ if [[ "$SCENARIO" == ecosystem-amqp-tls-settlement-* ]]; then
     sleep 0.1
   done
   test -f "$root/seeded"
+  timeout 5 docker exec -u rabbitmq lab-broker-tls rabbitmqctl -q list_queues name messages_ready messages_unacknowledged --formatter json > "$EVIDENCE/tls-before-crash.json" 2>&1 || :
+  cat "$EVIDENCE/tls-before-crash.json"
   docker kill lab-broker-tls >/dev/null
   if timeout 2 bash -c 'exec 3<>/dev/tcp/127.0.0.1/15671' 2>/dev/null; then exit 1; fi
   touch "$root/stopped"
@@ -66,7 +68,9 @@ if [[ "$SCENARIO" == ecosystem-amqp-tls-settlement-* ]]; then
   cat "$EVIDENCE/amqp-tls-settlement-seed.log"
   docker start lab-broker-tls >/dev/null
   ready
-  php "$probe" amqp-tls-settlement-phase recover "$contract" | tee "$EVIDENCE/amqp-tls-settlement-recover.log"
+  timeout 5 docker exec -u rabbitmq lab-broker-tls rabbitmqctl -q list_queues name messages_ready messages_unacknowledged --formatter json > "$EVIDENCE/tls-after-restart.json" 2>&1 || :
+  cat "$EVIDENCE/tls-after-restart.json"
+  php "$probe" amqp-tls-settlement-phase recover "$contract" 2>&1 | tee "$EVIDENCE/amqp-tls-settlement-recover.log"
   exit 0
 fi
 php "$probe" amqp-tls-seed | tee "$EVIDENCE/amqp-seed.log"
