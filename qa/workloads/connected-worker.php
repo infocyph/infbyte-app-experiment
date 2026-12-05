@@ -45,7 +45,7 @@ match ($argv[1] ?? '') {
     'relay' => (static function () use ($app, $orders): void {
         $deadline = hrtime(true) + 60_000_000_000;
         while (hrtime(true) < $deadline) {
-            if ($app->execution()->run($orders->relay(...)) === 0) {
+            if ($app->execution()->run(static fn(): int => $orders->relay()) === 0) {
                 return;
             }
         }
