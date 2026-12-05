@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Experiment;
 
+use Infocyph\DBLayer\Connection\Connection;
 use Infocyph\Foundation\Application\Application;
 use Infocyph\Foundation\Database\DBLayerFactory;
 use Infocyph\Foundation\Cache\CacheManager;
 use Infocyph\Foundation\Messaging\MessagingDatabaseSchema;
+use Infocyph\Omnibus\Envelope\Envelope;
 use Infocyph\Omnibus\Integration\DBLayer\DBLayerTransport;
-use Infocyph\Omnibus\MessageBus;
+use Infocyph\Omnibus\Serialization\EnvelopeSerializer;
 use Infocyph\ReqShield\Validator;
 use Infocyph\UID\Id;
 use Infocyph\Webrick\Response\Response;
@@ -60,12 +62,15 @@ final readonly class ConnectedOrders
     public function relay(bool $abort = false): int
     {
         $db = $this->app->make(DBLayerFactory::class)->connection();
-        $bus = $this->app->make(MessageBus::class);
-        return $db->transaction(static function () use ($db, $bus, $abort): int {
-            $rows = $db->select('SELECT id FROM lab_connected_outbox WHERE sent = 0 ORDER BY id LIMIT 16 FOR UPDATE');
+        $serializer = $this->app->make(EnvelopeSerializer::class);
+        return $db->transaction(static function (Connection $active) use ($serializer, $abort): int {
+            // The Foundation provider owns a separate infrastructure connection.
+            // Atomic SQL outbox settlement requires the actual transaction owner.
+            $queue = new DBLayerTransport($active, $serializer);
+            $rows = $active->select('SELECT id FROM lab_connected_outbox WHERE sent = 0 ORDER BY id LIMIT 16 FOR UPDATE');
             foreach ($rows as $row) {
-                $bus->dispatch(new Receipt($row['id'], 'normal'));
-                $db->statement('UPDATE lab_connected_outbox SET sent = 1 WHERE id = ?', [$row['id']]);
+                $queue->send(new Envelope(new Receipt($row['id'], 'normal')), 'receipts');
+                $active->statement('UPDATE lab_connected_outbox SET sent = 1 WHERE id = ?', [$row['id']]);
             }
             if ($abort) {
                 ensure($rows !== [], 'Rollback fixture has no outbox records.');
