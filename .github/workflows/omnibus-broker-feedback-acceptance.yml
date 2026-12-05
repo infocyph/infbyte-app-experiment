@@ -1,0 +1,47 @@
+name: Omnibus broker feedback acceptance
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/omnibus-broker-feedback-acceptance.yml'
+      - 'qa/workloads/ecosystem-brokers.php'
+      - 'qa/workloads/ecosystem-topology-closure.php'
+      - 'qa/workloads/ecosystem-broker-recovery.php'
+      - 'qa/workloads/amqp-quorum.sh'
+      - 'qa/workloads/broker-tls.sh'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/omnibus-broker-feedback-acceptance.yml'
+      - 'qa/workloads/ecosystem-brokers.php'
+      - 'qa/workloads/ecosystem-topology-closure.php'
+      - 'qa/workloads/ecosystem-broker-recovery.php'
+      - 'qa/workloads/amqp-quorum.sh'
+      - 'qa/workloads/broker-tls.sh'
+permissions:
+  contents: read
+concurrency:
+  group: omnibus-broker-feedback-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  messaging:
+    name: "${{ matrix.scenario }} / pgsql / worker / fused / PHP 8.5"
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        scenario:
+          - ecosystem-amqp
+          - ecosystem-amqp-quorum-minority-leader-publish
+          - ecosystem-amqp-quorum-minority-leader-receive
+          - ecosystem-amqp-quorum-minority-follower-publish
+          - ecosystem-amqp-quorum-minority-follower-receive
+          - ecosystem-amqp-tls-settlement-acknowledged
+          - ecosystem-amqp-tls-settlement-unsettled
+    uses: ./.github/workflows/production-worker-messaging.yml
+    with:
+      scenario: ${{ matrix.scenario }}
+      backend: pgsql
+      host: worker
+      matcher: fused

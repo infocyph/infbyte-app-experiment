@@ -36,14 +36,16 @@ match ($argv[1] ?? '') {
             $orders->relay(true);
             throw new \LogicException('Expected relay rollback.');
         } catch (TransactionException $failure) {
-            ensure($failure->getPrevious() instanceof \DomainException, 'Unexpected rollback reason.');
+            if (!$failure->getPrevious() instanceof \DomainException || $failure->getPrevious()->getMessage() !== 'intentional relay rollback') {
+                throw new \RuntimeException('Unexpected rollback reason.', previous: $failure);
+            }
         }
         $orders->verifyRelayRollback();
     }),
     'relay' => (static function () use ($app, $orders): void {
         $deadline = hrtime(true) + 60_000_000_000;
         while (hrtime(true) < $deadline) {
-            if ($app->execution()->run($orders->relay(...)) === 0) {
+            if ($app->execution()->run(static fn(): int => $orders->relay()) === 0) {
                 return;
             }
         }
@@ -70,8 +72,10 @@ match ($argv[1] ?? '') {
         $app->make(MessageBus::class)->dispatch(new Receipt($argv[2], 'normal'));
     }),
     'verify' => $app->execution()->run(static function () use ($app, $orders, $argv): void {
+        $failures = $app->make(DBLayerFailureStore::class)->all(1000);
+        $classes = array_count_values(array_map(static fn($failure): string => $failure->failureClass, $failures));
+        ensure($failures === [], 'Unexpected dead letters: ' . json_encode($classes, JSON_THROW_ON_ERROR));
         $orders->verify((int) $argv[2]);
-        ensure(count($app->make(DBLayerFailureStore::class)->all(1000)) === 0, 'Unexpected dead letters.');
     }),
     default => throw new \InvalidArgumentException('Unknown connected worker mode.'),
 };

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Aws\Sqs\SqsClient;
 use Infocyph\Omnibus\Envelope\Envelope;
+use Infocyph\Omnibus\Envelope\MessageIdStamp;
 use Infocyph\Omnibus\Integration\AMQP\AmqpTransport;
 use Infocyph\Omnibus\Integration\SQS\SqsTransport;
 use PhpAmqpLib\Connection\AMQPSSLConnection;
@@ -559,14 +560,21 @@ function amqpTlsSettlementContracts(string $phase, string $contract): void
         $channel->set_ack_handler(static function () use (&$confirmed): void { ++$confirmed; });
         $channel->set_nack_handler(static function (): never { throw new RuntimeException('TLS broker rejected publication.'); });
         $channel->set_return_listener(static function (): never { throw new RuntimeException('TLS broker returned unrouted message.'); });
+        $publishedIds = [];
         foreach (range(1, 6) as $id) {
-            $transport->send(new Envelope(new LabJob('tls-settle-' . $id, $id)), $queue);
+            $sent = $transport->send(new Envelope(new LabJob('tls-settle-' . $id, $id)), $queue);
+            $messageId = $sent->last(MessageIdStamp::class)?->id;
+            verify(is_string($messageId) && $messageId !== '', 'TLS publication has no logical identity.');
+            $publishedIds[$id] = $messageId;
         }
+        verify(count(array_unique($publishedIds)) === 6, 'TLS publication identities are not unique.');
+        verify(file_put_contents($root . '/published-ids.json', json_encode($publishedIds, JSON_THROW_ON_ERROR), LOCK_EX) !== false, 'TLS publication manifest failed.');
         $channel->wait_for_pending_acks_returns(10.0);
         verify($confirmed === 6, 'TLS publisher confirmation missing.');
         $deliveries = iterator_to_array($transport->receive($queue, 1));
         verify(count($deliveries) === 1 && $deliveries[0]->envelope()->message->id === 'tls-settle-1', 'Initial receipt missing.');
         $first = $deliveries[0];
+        verify($first->messageId === $publishedIds[1], 'Seed delivery differs from published identity.');
         brokerRecordEffect($db, $first->envelope()->message);
         if ($contract === 'acknowledged') {
             $transport->acknowledge($first);
@@ -580,21 +588,40 @@ function amqpTlsSettlementContracts(string $phase, string $contract): void
     }
     try {
         $seen = [];
+        $publishedIds = json_decode(file_get_contents($root . '/published-ids.json'), true, flags: JSON_THROW_ON_ERROR);
+        verify(is_array($publishedIds) && count($publishedIds) === 6, 'TLS recovery manifest is invalid.');
+        verify($db->table('lab_job_effects')->count() === 1 && (int) $db->table('lab_job_effects')->find('tls-settle-1')['step'] === 1, 'Seed effect must survive before any replay.');
         $expectedIds = range($contract === 'acknowledged' ? 2 : 1, 6);
         foreach ($transport->receive($queue, 6) as $delivery) {
             $job = $delivery->envelope()->message;
             verify($job instanceof LabJob && !isset($seen[$job->step]) && $job->id === 'tls-settle-' . $job->step, 'Recovery delivery identity differs.');
+            verify($delivery->messageId === ($publishedIds[$job->step] ?? null), 'Recovered delivery differs from original publication identity.');
             if ($job->step === 1) {
-                verify($delivery->messageId === file_get_contents($root . '/settlement-id') && $delivery->attempt >= 2, 'Unsettled TLS receipt lost redelivery identity.');
+                verify($delivery->messageId === file_get_contents($root . '/settlement-id') && $delivery->attempt >= 2, 'TLS receipt lost redelivery identity.');
             }
+            $before = $db->table('lab_job_effects')->count();
             brokerRecordEffect($db, $job);
+            verify($db->table('lab_job_effects')->count() === $before + ($job->step === 1 ? 0 : 1), 'TLS replay changed the effect count incorrectly.');
             $transport->acknowledge($delivery);
             $seen[$job->step] = true;
         }
         $channel->queue_declare($queue, true);
         $actualIds = array_keys($seen);
         sort($actualIds);
-        verify($actualIds === $expectedIds && $transport->size($queue) === 0 && $db->table('lab_job_effects')->count() === 6, 'TLS broker recovery lost or duplicated durable effects.');
+        $ready = $transport->size($queue);
+        $effects = $db->table('lab_job_effects')->count();
+        echo json_encode([
+            'contract' => $contract,
+            'expected_steps' => $expectedIds,
+            'recovered_steps' => $actualIds,
+            'ready' => $ready,
+            'durable_effects' => $effects,
+        ], JSON_THROW_ON_ERROR), PHP_EOL;
+        // Consumer ack visibility is not a crash-durable deletion guarantee:
+        // https://www.rabbitmq.com/docs/semantics#semantics-of-tx
+        $validRecovery = $actualIds === $expectedIds
+            || ($contract === 'acknowledged' && $actualIds === range(1, 6));
+        verify($validRecovery && $ready === 0 && $effects === 6, 'TLS broker recovery lost or duplicated durable effects.');
         foreach (range(1, 6) as $id) {
             verify((int) $db->table('lab_job_effects')->find('tls-settle-' . $id)['step'] === $id, 'Durable effect reconciliation failed.');
         }

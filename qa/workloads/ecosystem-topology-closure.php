@@ -204,7 +204,8 @@ function amqpQuorumMinority(string $operation): void
     [$db, $serializer] = messagingSetup(false);
     verify($db->table('lab_job_effects')->count() === 1, 'Seed effect unavailable before minority operation.');
     $connection = new AMQPStreamConnection('127.0.0.1', (int) getenv('LAB_QUORUM_PORT'), 'experiment', 'fixture-only-password',
-        connection_timeout: 5.0, read_write_timeout: 8.0);
+        connection_timeout: 5.0, read_write_timeout: 8.0, channel_rpc_timeout: 5.0);
+    $started = hrtime(true);
     $channel = $connection->channel();
     $transport = new AmqpTransport(new LabAmqpBackend($channel), $serializer);
     $confirmed = 0;
@@ -218,6 +219,7 @@ function amqpQuorumMinority(string $operation): void
     }
     try {
         try {
+            fwrite(STDERR, "minority $operation: start RPC\n");
             if ($operation === 'publish') {
                 $transport->send(new Envelope(new LabJob('quorum-14', 14)), 'quorum-publication');
                 $channel->wait_for_pending_acks_returns(5.0);
@@ -227,6 +229,7 @@ function amqpQuorumMinority(string $operation): void
         } catch (\PhpAmqpLib\Exception\AMQPExceptionInterface $failure) {
             $failureType = $failure::class;
         }
+        fwrite(STDERR, "minority $operation: RPC completed\n");
         verify($confirmed === 0 && $received === 0, 'A minority broker confirmed publication or delivered work.');
         if ($operation === 'publish') {
             verify($rejected > 0 || $failureType !== null, 'Unconfirmed publication did not report a bounded failure.');
@@ -235,10 +238,14 @@ function amqpQuorumMinority(string $operation): void
         echo json_encode(['operation' => $operation, 'confirmed' => $confirmed, 'nacks' => $rejected,
             'received' => $received, 'failure' => $failureType], JSON_THROW_ON_ERROR), PHP_EOL;
     } finally {
+        fwrite(STDERR, "minority $operation: closing connection\n");
         try {
             $connection->close();
-        } catch (\PhpAmqpLib\Exception\AMQPExceptionInterface) {
+        } catch (\PhpAmqpLib\Exception\AMQPExceptionInterface $failure) {
             // Closing the minority connection cannot establish settlement.
+            fwrite(STDERR, 'minority close: ' . $failure::class . PHP_EOL);
+        } finally {
+            fwrite(STDERR, sprintf("minority %s: shutdown completed after %.3f seconds\n", $operation, (hrtime(true) - $started) / 1_000_000_000));
         }
     }
 }
