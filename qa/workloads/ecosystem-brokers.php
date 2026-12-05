@@ -131,10 +131,19 @@ function amqpWorkload(): void
         $channel->queue_declare('jobs', false, true, false, false);
         $transport = new AmqpTransport(new LabAmqpBackend($channel), $serializer);
         expectFailure(static fn() => $transport->send(new Envelope(new LabJob('unsupported', 0), [new DelayStamp(2.0)]), 'jobs'), UnsupportedBrokerCapability::class, 'Unsupported AMQP delay accepted.');
+        $channel->confirm_select();
+        $confirmed = 0;
+        $channel->set_ack_handler(static function () use (&$confirmed): void { ++$confirmed; });
+        $channel->set_nack_handler(static function (): never { throw new RuntimeException('AMQP publication rejected.'); });
+        $channel->set_return_listener(static function (): never { throw new RuntimeException('AMQP publication returned unrouted.'); });
         for ($i = 1; $i <= 50; ++$i) {
             $transport->send(new Envelope(new LabJob('amqp-' . $i, $i)), 'jobs');
         }
-        verify($transport->size('jobs') === 50, 'AMQP ready queue size mismatch.');
+        $channel->wait_for_pending_acks_returns(10.0);
+        verify($confirmed === 50, 'AMQP publisher confirmation count mismatch.');
+        $ready = $transport->size('jobs');
+        echo json_encode(['published' => 50, 'confirmed' => $confirmed, 'ready' => $ready], JSON_THROW_ON_ERROR), PHP_EOL;
+        verify($ready === 50, 'AMQP ready queue size mismatch.');
         $first = iterator_to_array($transport->receive('jobs', 1))[0];
         $transport->release($first);
         $second = iterator_to_array($transport->receive('jobs', 1))[0];
@@ -149,6 +158,8 @@ function amqpWorkload(): void
         }
         verify(count($seen) === 50 && $transport->size('jobs') === 0, 'AMQP acknowledgement reconciliation failed.');
         $transport->send(new Envelope(new LabJob('reject', 0)), 'jobs');
+        $channel->wait_for_pending_acks_returns(10.0);
+        verify($confirmed === 51, 'AMQP rejection probe publication was not confirmed.');
         $transport->reject(iterator_to_array($transport->receive('jobs', 1))[0]);
         verify($transport->size('jobs') === 0, 'AMQP rejection retained message.');
     } finally {
