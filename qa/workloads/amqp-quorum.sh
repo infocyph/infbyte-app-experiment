@@ -90,7 +90,7 @@ case "$SCENARIO" in
     for node in "${stopped[@]}"; do test "$(docker inspect -f '{{.State.Running}}' "$node")" = false; done
     docker exec -u rabbitmq "$survivor" rabbitmq-diagnostics -q check_running
     docker exec -u rabbitmq "$survivor" rabbitmq-diagnostics -q check_port_connectivity
-    timeout 45s php "$probe" amqp-quorum-minority "${SCENARIO##*-}" | tee "$EVIDENCE/quorum-minority.log"
+    timeout 45s php "$probe" amqp-quorum-minority "${SCENARIO##*-}" 2>&1 | tee "$EVIDENCE/quorum-minority.log"
     docker start "${stopped[0]}" >/dev/null
     ready=0
     for attempt in {1..90}; do
