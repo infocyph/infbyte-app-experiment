@@ -67,7 +67,7 @@ final class Browser
 
     public static function compress(): Response
     {
-        return Response::plaintext(str_repeat('report-line' . "\n", 1024))
+        return Response::plaintext(str_repeat('report-line' . "\n", 1024), 200)
             ->withHeader('Cache-Control', 'public, max-age=60');
     }
 

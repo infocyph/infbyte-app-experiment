@@ -170,7 +170,7 @@ function middlewarePolicyWorkload(): void
     $calls = 0;
     $next = static function (Request $request) use (&$calls): Response {
         ++$calls;
-        return Response::plaintext('ready');
+        return Response::plaintext('ready', 200);
     };
     $request = Request::fake(uri: 'https://lab.example.test/orders');
     verify($one($request, $next)->getStatusCode() === 200, 'Healthy maintenance gate blocked.');
@@ -217,7 +217,7 @@ function middlewarePolicyWorkload(): void
     $security = new SecurityPolicyMiddleware(hstsIncludeSubdomains: false, acceptCh: ['Sec-CH-UA'], timingAllowOrigins: ['https://client.example.test']);
     foreach (['http', 'https'] as $scheme) {
         $incoming = Request::fake(uri: "$scheme://lab.example.test/orders");
-        $response = $security($incoming, static fn(): Response => Response::plaintext('ready')->withHeader('Content-Security-Policy', "default-src 'none'"));
+        $response = $security($incoming, static fn(): Response => Response::plaintext('ready', 200)->withHeader('Content-Security-Policy', "default-src 'none'"));
         verify($response->getHeaderLine('Strict-Transport-Security') === ($scheme === 'https' ? 'max-age=31536000' : ''), 'HSTS crossed scheme boundary.');
         verify($response->getHeaderLine('Content-Security-Policy') === "default-src 'none'" && $response->getHeaderLine('X-Content-Type-Options') === 'nosniff' && $response->getHeaderLine('Accept-CH') === 'Sec-CH-UA' && $response->getHeaderLine('Timing-Allow-Origin') === 'https://client.example.test', 'Security policy defaults or preservation mismatch.');
     }

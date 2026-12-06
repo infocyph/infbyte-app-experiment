@@ -95,7 +95,7 @@ function configuration(): array
         $config['router'] = ['matcher' => $matcher];
     }
 
-    if (in_array(getenv('SCENARIO'), ['http', 'oauth-http', 'ecosystem-tenants', 'ecosystem-risk-edge'], true)) {
+    if (in_array(getenv('SCENARIO'), ['http', 'oauth-http', 'transfer', 'transfer-cleanup', 'ecosystem-tenants', 'ecosystem-risk-edge'], true)) {
         $config['app']['env'] = 'production';
         $config['app']['debug'] = false;
         $config['app']['capabilities'] = ['auth', 'cache', 'database', 'filesystem', 'validation', 'security', 'otp', 'passkeys', 'notifications', 'communication', 'runwire'];

@@ -27,7 +27,7 @@ final class LabRouteHandlers
 {
     public static function status(): Response
     {
-        return Response::plaintext('ready');
+        return Response::plaintext('ready', 200);
     }
 
     public static function customer(string $id): Response
