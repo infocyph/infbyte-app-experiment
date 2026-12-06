@@ -65,3 +65,8 @@ B42d ordinary QA and shared-lock preparation verified. [Routing 47666190676](htt
 ### B45a–b hash policy migration
 
 [B45a](https://github.com/infocyph/Webrick/commit/bf91232dd4f40108763e136e70a551f3899ed7d7) uses length-delimited XXH128 shard filenames, duplicate rejection and Sharded format 22. [B45b](https://github.com/infocyph/Webrick/commit/25a6b728d94aa6c9dbdd5eeeaa980d941e2351f3) uses cryptographic SHA3-256 response-cache v7 keys and new HMAC-SHA3-256 Webrick masked CSRF proofs with legacy verification. Coordinated worker activation required; shared throttle keys and source_sha256 contracts retained. [Prior direct dense comparison](https://github.com/infocyph/Webrick/actions/runs/47678522950/job/146174935515) Generated 4096-route hit modal estimates 21.62/21.64 us reference vs 0.749/0.756 us candidate. Exact hash revision QA pending; retain previous timed run and independent A/A. No published-package certification, Foundation change or ownership closure.
+
+
+### B45c SHA3-only throttle and masked CSRF
+
+[B45c](https://github.com/infocyph/Webrick/commit/6b50ef9b04cb06f8c3fe1aeedb8f7e8fd84a48d9) supersedes B45b's retained compatibility: SHA3-256 throttle namespace v5 and HMAC-SHA3-256-only masked CSRF validation. No legacy digest fallback or dual counters. Coordinated activation required; v4 active counters reset and old masked proofs need refresh. Raw token contract unchanged. Exact-key and old-proof rejection regressions added; hosted QA pending. Foundation untouched.
