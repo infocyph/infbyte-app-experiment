@@ -19,6 +19,8 @@ export LAB_HTTP_URL=http://127.0.0.1:18781
 cd "$PROJECT"
 probe="$GITHUB_WORKSPACE/qa/workloads/run.php"
 if [[ "$SCENARIO" == oauth-http ]]; then
+  export AUTH_OAUTH_CODE_PROTECTION_KEY="$(php -r 'echo bin2hex(random_bytes(32));')"
+  printf '::add-mask::%s\n' "$AUTH_OAUTH_CODE_PROTECTION_KEY"
   umask 077
   for purpose in oauth oidc; do
     mkdir -p "$PROJECT/storage/lab-$purpose-keys"
@@ -86,7 +88,7 @@ start_host() {
     else
       docker run -d --name infbyte-lab-frankenphp --network host --user "$(id -u):$(id -g)" \
         -v "$PROJECT:$PROJECT" -v "$RUNNER_TEMP/lab-caddyfile:/tmp/lab-caddyfile:ro" -w "$PROJECT" \
-        -e APP_ENV -e APP_DEBUG -e AUTH_TOKEN_SECRET -e AUTH_OTP_RECOVERY_HMAC_KEY -e AUTH_OTP_PROTECTION_KEY \
+        -e APP_ENV -e APP_DEBUG -e AUTH_TOKEN_SECRET -e AUTH_OTP_RECOVERY_HMAC_KEY -e AUTH_OTP_PROTECTION_KEY -e AUTH_OAUTH_CODE_PROTECTION_KEY \
         -e INFOCYPH_FOUNDATION_RELEASE_ROOT -e INFOCYPH_FOUNDATION_RELEASE_MANIFEST_SHA256 \
         -e XDG_CONFIG_HOME=/tmp -e XDG_DATA_HOME=/tmp \
         --entrypoint /usr/local/bin/frankenphp infbyte-lab-frankenphp run --config /tmp/lab-caddyfile --adapter caddyfile
@@ -133,7 +135,7 @@ http {
 CONF
     docker run -d --name infbyte-lab-fpm --network host --user "$(id -u):$(id -g)" \
       -v "$PROJECT:$PROJECT" -v "$RUNNER_TEMP/lab-fpm.conf:/tmp/lab-fpm.conf:ro" -w "$PROJECT" \
-      -e APP_ENV -e APP_DEBUG -e AUTH_TOKEN_SECRET -e AUTH_OTP_RECOVERY_HMAC_KEY -e AUTH_OTP_PROTECTION_KEY \
+      -e APP_ENV -e APP_DEBUG -e AUTH_TOKEN_SECRET -e AUTH_OTP_RECOVERY_HMAC_KEY -e AUTH_OTP_PROTECTION_KEY -e AUTH_OAUTH_CODE_PROTECTION_KEY \
       -e INFOCYPH_FOUNDATION_RELEASE_ROOT -e INFOCYPH_FOUNDATION_RELEASE_MANIFEST_SHA256 \
       infbyte-lab-fpm php-fpm -F -y /tmp/lab-fpm.conf
     docker run -d --name infbyte-lab-nginx --network host \

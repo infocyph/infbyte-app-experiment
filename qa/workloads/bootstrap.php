@@ -95,7 +95,7 @@ function configuration(): array
         $config['router'] = ['matcher' => $matcher];
     }
 
-    if (in_array(getenv('SCENARIO'), ['http', 'oauth-http', 'transfer', 'transfer-cleanup', 'ecosystem-tenants', 'ecosystem-risk-edge'], true)) {
+    if (in_array(getenv('SCENARIO'), ['http', 'oauth-http', 'ecosystem-tenants', 'ecosystem-risk-edge'], true)) {
         $config['app']['env'] = 'production';
         $config['app']['debug'] = false;
         $config['app']['capabilities'] = ['auth', 'cache', 'database', 'filesystem', 'validation', 'security', 'otp', 'passkeys', 'notifications', 'communication', 'runwire'];
@@ -108,6 +108,14 @@ function configuration(): array
         $config['cache']['serialization'] = ['allow_object_payloads' => false, 'allow_closure_payloads' => false];
         $config['notifications']['auth'] = ['sender' => 'mailpit', 'from' => 'security@example.test'];
         $config['notifications']['email']['default_from'] = 'security@example.test';
+    }
+
+    // The transfer routes exercise multipart upload and stream lifetime, not auth.
+    if (in_array(getenv('SCENARIO'), ['transfer', 'transfer-cleanup'], true)) {
+        $config['app']['env'] = 'production';
+        $config['app']['debug'] = false;
+        $config['app']['capabilities'] = ['cache', 'filesystem', 'runwire'];
+        $config['cache']['serialization'] = ['allow_object_payloads' => false, 'allow_closure_payloads' => false];
     }
 
     // Isolated HTTP qualification: report only exception class, file and line.
@@ -198,6 +206,9 @@ function configuration(): array
         ];
     }
     if (getenv('SCENARIO') === 'oauth-http') {
+        $config['auth']['oauth']['authorization_code_protection'] = [
+            'keys' => [['id' => 'lab-code', 'environment' => 'AUTH_OAUTH_CODE_PROTECTION_KEY', 'status' => 'active']],
+        ];
         $config['app']['capabilities'][] = 'session';
         $config['auth']['http']['resolver_order'] = ['session', 'bearer'];
         $config['auth']['http']['session_cookie'] = 'foundation_session';
