@@ -1,6 +1,6 @@
 # Webrick — production feedback and upstream action plan
 
-Status: **open — initial investigation and release planning** · 2026-11-26
+Status: **Webrick candidate ordinary engineering QA verified; published-package and alternate-host qualification open** · 2026-12-06
 
 Baseline: 6.1 (full-run install evidence). Release target to be selected after root-cause isolation; no version bump authorized by this file.
 
@@ -29,3 +29,12 @@ Full HTTP consumer run [47607752676](https://github.com/infocyph/Webrick/actions
 ### Foundation readiness scope transfer (2026-12-06)
 
 Maintainer decision: the 62 Foundation-owned readiness tuples (`browser-database` 36, `oauth-http` 12, application `http` 14) have been excluded from Webrick's candidate qualification by [B34d, 30303b4](https://github.com/infocyph/Webrick/commit/30303b416230a794db96c8059b87f48600f5b161). They are scheduled for migration into Foundation's own qualification under [FND readiness qualification transfer](foundation.md#fnd-readiness-qualification-transfer-2026-12-06). Preserve the frozen original inventory and all assertions in the playground; do not count removal as successful execution. Historical [47630152061](https://github.com/infocyph/Webrick/actions/runs/47630152061) remains failed. Webrick retains 23 focused, 99 routing and 96 HTTP integration tuples and independent performance/soak gates. Foundation remediation, readiness verification and the actual test transfer are outside Webrick release acceptance. This supersedes earlier language requiring Foundation readiness in Webrick's full HTTP matrix. No test migration or upstream source change made here.
+
+
+### Candidate engineering acceptance reconciliation (2026-12-06)
+
+Webrick [PR #61](https://github.com/infocyph/Webrick/pull/61), source candidate `36f2e808`, passed [Security & Standards](https://github.com/infocyph/Webrick/actions/runs/47651173201) (all six stable/lowest PHP 8.4–8.6 QA, three analysis, docs/archive, clean install and planner), [Runwire 4.0.1+ functional integration](https://github.com/infocyph/Webrick/actions/runs/47651173006) (3/3) and [Actions code scanning](https://github.com/infocyph/Webrick/actions/runs/47651172245). Zero unresolved review threads at review time. B35–B38 include compiled matcher hot-path, literal discrimination, bounded shard isolation and request-local lifecycle changes; sharded format 17 requires a rebuild. See the [active tracker](https://github.com/infocyph/Webrick/blob/feature/webrick-production-remediation/docs/plans/webrick-production-remediation.md).
+
+Earlier candidate `30303b41` passed [23 focused](https://github.com/infocyph/Webrick/actions/runs/47642150260) and [99 routing](https://github.com/infocyph/Webrick/actions/runs/47642153992) tuples, including the route-attribute, signed URL and policy workloads relevant to WEB-001/002/003. This is candidate evidence, not a new published-package certification. [HTTP](https://github.com/infocyph/Webrick/actions/runs/47642158149) passed 78/96 retained tuples: 8 browser/session failures on Swoole/OpenSwoole (session POST 419, historical native Runwire cookie defect), 4 multipart failures on RoadRunner/FrankenPHP (400), and 6 producer cleanup failures on RoadRunner/FrankenPHP/Swoole. Both matchers affected. The latter ten need isolated host-level ownership evidence; keep WEB-004/005 open. Foundation-owned 62 tuples remain a separate readiness handoff. No workload, negative assertion or frozen inventory changed here.
+
+Historical [A/B](https://github.com/infocyph/Webrick/actions/runs/47641938636) passed 14/14; [A/A](https://github.com/infocyph/Webrick/actions/runs/47641949259) failed its SAPI aggregate. Maintainer deferred current-candidate timed benchmarks, A/B/A/A and extended soak. No current-candidate speed certification, release, published-package retest or Foundation/Runwire source modification claimed. The finding checkboxes remain open until their respective published-package/ownership evidence is complete.
