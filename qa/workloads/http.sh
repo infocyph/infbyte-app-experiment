@@ -63,7 +63,20 @@ stop_host() {
   if [[ -n "$nginx_pid" ]]; then kill "$nginx_pid" 2>/dev/null || :; wait "$nginx_pid" 2>/dev/null || :; nginx_pid=""; fi
   if [[ -n "$host" ]]; then kill "$host" 2>/dev/null || :; wait "$host" 2>/dev/null || :; host=""; fi
 }
-trap stop_host EXIT
+finish_host() {
+  local result=$?
+  stop_host
+  if [[ -f "$PROJECT/storage/lab-http-errors.jsonl" ]]; then
+    # Capture only allowlisted exception identity, not raw contexts or messages.
+    jq -c 'select(.context.exception | type == "object") | {status: .context.status, exception: (.context.exception | {class, file, line})}' \
+      "$PROJECT/storage/lab-http-errors.jsonl" > "$EVIDENCE/http-exception-identities.jsonl" || :
+    if (( result != 0 )); then
+      sort -u "$EVIDENCE/http-exception-identities.jsonl" >&2 || :
+    fi
+  fi
+  return "$result"
+}
+trap finish_host EXIT
 start_host() {
   if [[ "$HOST_MODE" == roadrunner || "$HOST_MODE" == frankenphp ]]; then
     bash "$GITHUB_WORKSPACE/qa/workloads/host-config.sh"

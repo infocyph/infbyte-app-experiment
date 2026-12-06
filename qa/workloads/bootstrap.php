@@ -110,6 +110,14 @@ function configuration(): array
         $config['notifications']['email']['default_from'] = 'security@example.test';
     }
 
+    // Isolated HTTP qualification: report only exception class, file and line.
+    // Never enable production response debugging or exception message/trace output.
+    if (in_array(getenv('SCENARIO'), ['http', 'browser', 'transfer', 'transfer-cleanup', 'oauth-http'], true)) {
+        $config['logging'] = ['driver' => 'file', 'level' => 'warning', 'path' => $root . '/storage/lab-http-errors.jsonl',
+            'redact' => ['authorization', 'cookie', 'password', 'secret', 'token', 'credential', 'private_key'],
+            'exceptions' => ['include_message' => false, 'include_trace' => false, 'sample_rate' => 1.0, 'throttle_seconds' => 0]];
+    }
+
     if (getenv('SCENARIO') === 'browser') {
         $config['app']['env'] = 'production';
         $config['app']['debug'] = false;
