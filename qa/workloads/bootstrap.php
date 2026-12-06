@@ -209,6 +209,9 @@ function configuration(): array
         $config['auth']['oauth']['authorization_code_protection'] = [
             'keys' => [['id' => 'lab-code', 'environment' => 'AUTH_OAUTH_CODE_PROTECTION_KEY', 'status' => 'active']],
         ];
+        $config['auth']['oauth']['refresh_token_protection'] = [
+            'keys' => [['id' => 'lab-refresh', 'environment' => 'AUTH_OAUTH_REFRESH_PROTECTION_KEY', 'status' => 'active']],
+        ];
         $config['app']['capabilities'][] = 'session';
         $config['auth']['http']['resolver_order'] = ['session', 'bearer'];
         $config['auth']['http']['session_cookie'] = 'foundation_session';

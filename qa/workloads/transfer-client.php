@@ -43,7 +43,13 @@ try {
     ensure($upload($missing, 422) === ['error' => 'invalid multipart'], 'Missing attachment accepted.');
     $oversized = $fields;
     $oversized['document'] = new \CURLFile($paths[3], 'application/octet-stream', 'oversized.bin');
-    ensure($upload($oversized, 422) === ['error' => 'invalid file'], 'Oversized document accepted.');
+    $rejected = $upload($oversized, 422);
+    $category = match ($rejected['error'] ?? null) {
+        'invalid file' => 'invalid file',
+        'invalid multipart' => 'invalid multipart',
+        default => 'unexpected rejection schema',
+    };
+    ensure($rejected === ['error' => 'invalid file'], 'Oversized document returned HTTP 422 with category: ' . $category . '; expected invalid file.');
     for ($i = 0; $i < 12; ++$i) {
         ensure($upload($fields, 201) === ['files' => $expected], 'Upload content reconciliation failed.');
     }
